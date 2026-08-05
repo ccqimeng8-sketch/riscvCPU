@@ -1,0 +1,338 @@
+#时序约束
+NET "sys_clk" TNM_NET = "sys_clk";
+TIMESPEC TS_sys_clk = PERIOD "sys_clk" 20 ns HIGH 50 %;
+
+#IO引脚约束
+#------------------------------系统时钟和复位-----------------------------------
+NET "sys_clk" LOC = M9;
+NET "sys_rst_n" LOC = P11;
+NET "sys_clk" IOSTANDARD = LVCMOS33;
+NET "sys_rst_n" IOSTANDARD = LVCMOS33;
+
+#----------------------------------触摸按键-------------------------------------
+NET touch_key    LOC = P7 | IOSTANDARD = "LVCMOS33";
+
+#----------------------------------按键-----------------------------------------
+NET key<3>       LOC = R3 | IOSTANDARD = "LVCMOS33";
+NET key<2>       LOC = N6 | IOSTANDARD = "LVCMOS33";
+NET key<1>       LOC = N5 | IOSTANDARD = "LVCMOS33";
+NET key<0>       LOC = P5 | IOSTANDARD = "LVCMOS33";
+
+#-----------------------------------LED-----------------------------------------
+NET led<0>       LOC = R5 | IOSTANDARD = "LVCMOS33";
+NET led<1>       LOC = M6 | IOSTANDARD = "LVCMOS33";
+NET led<2>       LOC = M7 | IOSTANDARD = "LVCMOS33";
+NET led<3>       LOC = T3 | IOSTANDARD = "LVCMOS33";
+
+#-----------------------------------蜂鸣器--------------------------------------
+NET beep         LOC = P4 | IOSTANDARD = "LVCMOS33";
+
+#-----------------------------------TF卡----------------------------------------
+NET sd_miso                   LOC = D12 | IOSTANDARD = "LVCMOS33";       
+NET sd_clk                    LOC = E13 | IOSTANDARD = "LVCMOS33";          
+NET sd_cs                     LOC = C13 | IOSTANDARD = "LVCMOS33";       
+NET sd_mosi                   LOC = A13 | IOSTANDARD = "LVCMOS33"; 
+
+#-----------------------------------UART----------------------------------------
+NET "uart_rxd" LOC = M12;
+NET "uart_txd" LOC = N11;
+NET "uart_rxd" IOSTANDARD = LVCMOS33;
+NET "uart_txd" IOSTANDARD = LVCMOS33;
+
+#-----------------------------------RS485----------------------------------------
+NET "rs485_uart_txd" LOC = P12;
+NET "rs485_uart_rxd" LOC = M11;
+NET "rs485_uart_rxd" IOSTANDARD = LVCMOS33;
+NET "rs485_uart_txd" IOSTANDARD = LVCMOS33;
+
+#-----------------------------------CAN----------------------------------------
+NET "can_txd" LOC = L12;
+NET "can_rxd" LOC = L13;
+NET "can_rxd" IOSTANDARD = LVCMOS33;
+NET "can_txd" IOSTANDARD = LVCMOS33;
+
+#---------------------------------EEPROM & RTC----------------------------------
+NET iic_scl             LOC = T4 | IOSTANDARD = "LVCMOS33";      
+NET iic_sda             LOC = T5 | IOSTANDARD = "LVCMOS33"; 
+
+#---------------------------------ATK MODULE----------------------------------------
+NET uart3_tx                     LOC = T10 | IOSTANDARD = "LVCMOS33"; 
+NET uart3_rx                     LOC = N12 | IOSTANDARD = "LVCMOS33"; 
+NET gbc_key                      LOC = P10 | IOSTANDARD = "LVCMOS33"; 
+NET gbc_led                      LOC = T11 | IOSTANDARD = "LVCMOS33"; 
+
+#---------------------------------OLED&CAMERA----------------------------------------
+NET cam_pclk                         LOC = E7 |IOSTANDARD = "LVCMOS33" |TNM_NET = cam_pclk_pin ;    
+TIMESPEC TS_cam_pclk_pin = PERIOD "cam_pclk" 50 MHz HIGH 50%;
+NET "cam_pclk" CLOCK_DEDICATED_ROUTE = TRUE;
+  
+NET cam_scl                           LOC = F10 |IOSTANDARD = "LVCMOS33";       
+NET cam_sda                           LOC = D9 |IOSTANDARD = "LVCMOS33";      
+NET cam_vsync                         LOC = E11 |IOSTANDARD = "LVCMOS33";       
+NET cam_href                          LOC = F9 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[7]                       LOC = E8 |IOSTANDARD = "LVCMOS33";    
+NET cam_data[6]                       LOC = C6 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[5]                       LOC = D6 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[4]                       LOC = C5 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[3]                       LOC = D5 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[2]                       LOC = C10 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[1]                       LOC = E10 |IOSTANDARD = "LVCMOS33";       
+NET cam_data[0]                       LOC = D8 |IOSTANDARD = "LVCMOS33";       
+NET cam_pwdn                          LOC = F7 |IOSTANDARD = "LVCMOS33";       
+NET cam_rst_n                         LOC = C8 |IOSTANDARD = "LVCMOS33";
+
+#--------------------------------HDMI_OUT-----------------------------------------
+NET tmds_data_p[0]                    LOC = R7 | IOSTANDARD = "TMDS_33"; 
+NET tmds_data_p[1]                    LOC = P8 | IOSTANDARD = "TMDS_33"; 
+NET tmds_data_p[2]                    LOC = R9 | IOSTANDARD = "TMDS_33"; 
+NET tmds_clk_p                        LOC = P6 | IOSTANDARD = "TMDS_33";
+
+#--------------------------------RGB LCD------------------------------------------
+NET lcd_hs                            LOC = D14 |IOSTANDARD = "LVCMOS33";       
+NET lcd_vs                            LOC = E16 |IOSTANDARD = "LVCMOS33";
+NET lcd_rst                           LOC = G11 |IOSTANDARD = "LVCMOS33";    
+NET lcd_de                            LOC = E15 |IOSTANDARD = "LVCMOS33";    
+NET lcd_bl                            LOC = F16 |IOSTANDARD = "LVCMOS33";    
+NET lcd_pclk                          LOC = D16 |IOSTANDARD = "LVCMOS33";  
+NET lcd_rgb[0]                        LOC = A12 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[1]                        LOC = B12 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[2]                        LOC = A14 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[3]                        LOC = B14 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[4]                        LOC = B15 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[5]                        LOC = B16 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[6]                        LOC = C15 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[7]                        LOC = C16 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[8]                        LOC = A8 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[9]                        LOC = B8 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[10]                       LOC = A9 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[11]                       LOC = C9 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[12]                       LOC = A10 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[13]                       LOC = B10 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[14]                       LOC = A11 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[15]                       LOC = C11 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[16]                       LOC = A4 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[17]                       LOC = C4 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[18]                       LOC = A5 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[19]                       LOC = B5 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[20]                       LOC = A6 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[21]                       LOC = B6 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[22]                       LOC = A7 |IOSTANDARD = "LVCMOS33";       
+NET lcd_rgb[23]                       LOC = C7 |IOSTANDARD = "LVCMOS33";
+
+#-----------------------------------以太网-----------------------------------------
+NET eth_mdc                   LOC = K14 | IOSTANDARD = "LVCMOS33";       
+NET eth_mdio                  LOC = K15 | IOSTANDARD = "LVCMOS33";          
+
+NET eth_rst_n                 LOC = J16 | IOSTANDARD = "LVCMOS33";
+NET eth_rxc                   LOC = J14 | IOSTANDARD = "LVCMOS33";        
+NET eth_rx_ctl                LOC = M15 | IOSTANDARD = "LVCMOS33";       
+NET eth_rxd<0>                LOC = N16 | IOSTANDARD = "LVCMOS33";        
+NET eth_rxd<1>                LOC = M16 | IOSTANDARD = "LVCMOS33";   
+NET eth_rxd<2>                LOC = J13 | IOSTANDARD = "LVCMOS33";   
+NET eth_rxd<3>                LOC = K16 | IOSTANDARD = "LVCMOS33";     
+NET eth_txc                   LOC = R15 | IOSTANDARD = "LVCMOS33";        
+NET eth_tx_ctl                LOC = R16 | IOSTANDARD = "LVCMOS33";       
+NET eth_txd<0>                LOC = P16 | IOSTANDARD = "LVCMOS33";        
+NET eth_txd<1>                LOC = P15 | IOSTANDARD = "LVCMOS33";   
+NET eth_txd<2>                LOC = R12 | IOSTANDARD = "LVCMOS33";   
+NET eth_txd<3>                LOC = T12 | IOSTANDARD = "LVCMOS33"; 
+
+#------------------------------------FLASH-------------------------------------------
+NET "spi_clk" LOC = R11;
+NET "spi_cs" LOC = T3;
+NET "spi_miso" LOC = P10;
+NET "spi_mosi" LOC = T10;
+
+NET "spi_clk" IOSTANDARD = LVCMOS33;
+NET "spi_cs" IOSTANDARD = LVCMOS33;
+NET "spi_miso" IOSTANDARD = LVCMOS33;
+NET "spi_mosi" IOSTANDARD = LVCMOS33;
+
+#------------------------------------SD卡-------------------------------------------
+NET sd_miso                   LOC = D12 | IOSTANDARD = "LVCMOS33";       
+NET sd_clk                    LOC = E13 | IOSTANDARD = "LVCMOS33";          
+NET sd_cs                     LOC = C13 | IOSTANDARD = "LVCMOS33";       
+NET sd_mosi                   LOC = A13 | IOSTANDARD = "LVCMOS33"; 
+
+#------------------------------------AUDIO-------------------------------------------
+NET aud_scl                              LOC = T4 | IOSTANDARD = "LVCMOS33";      
+NET aud_sda                              LOC = T5 | IOSTANDARD = "LVCMOS33";  
+NET aud_mclk                             LOC = L10 | IOSTANDARD = "LVCMOS33";      
+NET aud_bclk                             LOC = M10 | IOSTANDARD = "LVCMOS33";     
+NET aud_adcdat                           LOC = N9  | IOSTANDARD = "LVCMOS33";      
+NET aud_dacdat                           LOC = P9  | IOSTANDARD = "LVCMOS33";      
+NET aud_lrc                              LOC = L7  | IOSTANDARD = "LVCMOS33";
+
+#------------------------------------数码管-------------------------------------------
+NET "shift_rclk" LOC = H11;
+NET "serial_data" LOC = N14;
+NET "reg_clk" LOC = G12;
+
+NET "reg_clk" IOSTANDARD = LVCMOS33;
+NET "serial_data" IOSTANDARD = LVCMOS33;
+NET "shift_rclk" IOSTANDARD = LVCMOS33;
+
+#------------------------------------红外遥控-------------------------------------------
+NET "remote_in" LOC = L8;
+NET "remote_in" IOSTANDARD = LVCMOS33;
+
+#------------------------------------DDR3-------------------------------------------
+NET "mcb3_dram_a[0]" LOC = K5;
+NET "mcb3_dram_a[10]" LOC = G6;
+NET "mcb3_dram_a[11]" LOC = E3;
+NET "mcb3_dram_a[12]" LOC = F3;
+NET "mcb3_dram_a[13]" LOC = F6;
+NET "mcb3_dram_a[1]" LOC = K6;
+NET "mcb3_dram_a[2]" LOC = D1;
+NET "mcb3_dram_a[3]" LOC = L4;
+NET "mcb3_dram_a[4]" LOC = G5;
+NET "mcb3_dram_a[5]" LOC = H4;
+NET "mcb3_dram_a[6]" LOC = H3;
+NET "mcb3_dram_a[7]" LOC = D3;
+NET "mcb3_dram_a[8]" LOC = B2;
+NET "mcb3_dram_a[9]" LOC = A2;
+NET "mcb3_dram_ba[0]" LOC = C3;
+NET "mcb3_dram_ba[1]" LOC = C2;
+NET "mcb3_dram_ba[2]" LOC = B1;
+NET "mcb3_dram_cas_n" LOC = H5;
+NET "mcb3_dram_ck" LOC = E2;
+NET "mcb3_dram_ck_n" LOC = E1;
+NET "mcb3_dram_cke" LOC = F4;
+NET "mcb3_dram_dm" LOC = J4;
+NET "mcb3_dram_dq[0]" LOC = K2;
+NET "mcb3_dram_dq[10]" LOC = M2;
+NET "mcb3_dram_dq[11]" LOC = M1;
+NET "mcb3_dram_dq[12]" LOC = P2;
+NET "mcb3_dram_dq[13]" LOC = P1;
+NET "mcb3_dram_dq[14]" LOC = R2;
+NET "mcb3_dram_dq[15]" LOC = R1;
+NET "mcb3_dram_dq[1]" LOC = K1;
+NET "mcb3_dram_dq[2]" LOC = J3;
+NET "mcb3_dram_dq[3]" LOC = J1;
+NET "mcb3_dram_dq[4]" LOC = F2;
+NET "mcb3_dram_dq[5]" LOC = F1;
+NET "mcb3_dram_dq[6]" LOC = G3;
+NET "mcb3_dram_dq[7]" LOC = G1;
+NET "mcb3_dram_dq[8]" LOC = L3;
+NET "mcb3_dram_dq[9]" LOC = L1;
+NET "mcb3_dram_dqs" LOC = H2;
+NET "mcb3_dram_dqs_n" LOC = H1;
+NET "mcb3_dram_ras_n" LOC = J6;
+NET "mcb3_dram_reset_n" LOC = E4;
+NET "mcb3_dram_udm" LOC = K3;
+NET "mcb3_dram_udqs" LOC = N3;
+NET "mcb3_dram_udqs_n" LOC = N1;
+NET "mcb3_dram_we_n" LOC = C1;
+NET "mcb3_rzq" LOC = M5;
+NET "mcb3_zio" LOC = B3;
+
+NET "mcb3_dram_dq[15]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[15]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[14]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[14]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[13]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[13]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[12]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[12]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[11]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[11]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[10]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[10]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[9]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[9]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[8]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[8]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[7]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[7]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[6]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[6]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[5]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[5]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[4]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[4]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[3]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[3]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[2]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[2]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[1]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[1]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dq[0]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dq[0]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[13]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[13]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[12]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[12]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[11]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[11]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[10]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[10]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[9]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[9]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[8]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[8]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[7]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[7]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[6]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[6]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[5]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[5]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[4]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[4]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[3]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[3]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[2]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[2]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[1]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[1]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_a[0]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_a[0]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_ba[2]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_ba[2]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_ba[1]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_ba[1]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_ba[0]" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_ba[0]" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_ras_n" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_ras_n" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_cas_n" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_cas_n" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_we_n" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_we_n" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_reset_n" IOSTANDARD = LVCMOS15;
+NET "mcb3_dram_reset_n" DRIVE = 12;
+NET "mcb3_dram_reset_n" SLEW = SLOW;
+NET "mcb3_dram_cke" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_cke" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dm" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_dm" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_udqs" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_udqs" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_udqs" DIFF_TERM = "FALSE";
+NET "mcb3_dram_udqs_n" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_udqs_n" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_udqs_n" DIFF_TERM = "FALSE";
+NET "mcb3_rzq" IOSTANDARD = SSTL15_II;
+NET "mcb3_rzq" OUT_TERM = UNTUNED_50;
+NET "mcb3_zio" IOSTANDARD = SSTL15_II;
+NET "mcb3_zio" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_udm" IOSTANDARD = SSTL15_II;
+NET "mcb3_dram_udm" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dqs" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_dqs" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dqs" DIFF_TERM = "FALSE";
+NET "mcb3_dram_dqs_n" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_dqs_n" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_dqs_n" DIFF_TERM = "FALSE";
+NET "mcb3_dram_ck" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_ck" OUT_TERM = UNTUNED_50;
+NET "mcb3_dram_ck_n" IOSTANDARD = DIFF_SSTL15_II;
+NET "mcb3_dram_ck_n" OUT_TERM = UNTUNED_50;
+
+PIN "u_pll/clkout1_buf.O" CLOCK_DEDICATED_ROUTE = FALSE;
+
+NET "u_ddr3_ctrl/u_ddr3/memc3_infrastructure_inst/sys_clk_ibufg" KEEP = "TRUE";
+
+NET "mcb3_dram_odt" LOC = L5;
+
+NET "mcb3_dram_odt" IOSTANDARD = SSTL15_II;
+

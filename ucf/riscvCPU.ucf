@@ -1,0 +1,33 @@
+# ============================================================================
+# RISC-V CPU 五级流水线 - 引脚与时钟约束（Spartan-6 xc6slx9-ftg256）
+# 仅约束 riscv_soc_top 实际使用的端口
+# ============================================================================
+
+# ------------------------------- 时序约束 -----------------------------------
+NET "sys_clk" TNM_NET = "sys_clk";
+TIMESPEC TS_sys_clk = PERIOD "sys_clk" 20 ns HIGH 50 %;
+
+# --------------------------- 系统时钟与复位 ----------------------------------
+NET "sys_clk"    LOC = M9  | IOSTANDARD = LVCMOS33;
+NET "sys_rst_n"  LOC = P11 | IOSTANDARD = LVCMOS33;
+
+# -------------------------------- 按键 --------------------------------------
+NET key<3>  LOC = R3 | IOSTANDARD = "LVCMOS33";
+NET key<2>  LOC = N6 | IOSTANDARD = "LVCMOS33";
+NET key<1>  LOC = N5 | IOSTANDARD = "LVCMOS33";
+NET key<0>  LOC = P5 | IOSTANDARD = "LVCMOS33";
+
+# --------------------------------- LED ---------------------------------------
+NET led<0>  LOC = R5 | IOSTANDARD = "LVCMOS33";
+NET led<1>  LOC = M6 | IOSTANDARD = "LVCMOS33";
+NET led<2>  LOC = M7 | IOSTANDARD = "LVCMOS33";
+NET led<3>  LOC = T3 | IOSTANDARD = "LVCMOS33";
+
+# --------------------------------- UART --------------------------------------
+NET "uart_rxd" LOC = M12 | IOSTANDARD = LVCMOS33;
+NET "uart_txd" LOC = N11 | IOSTANDARD = LVCMOS33;
+
+# ------------------- 74HC595 数码管（HC_RCLK/SRCLK/SER）----------------------
+NET "seg_stcp" LOC = G12 | IOSTANDARD = LVCMOS33;   # HC_RCLK  存储寄存器时钟
+NET "seg_shcp" LOC = H11 | IOSTANDARD = LVCMOS33;   # HC_SRCLK 移位寄存器时钟
+NET "seg_ds"   LOC = N14 | IOSTANDARD = LVCMOS33;   # HC_SER   串行数据
