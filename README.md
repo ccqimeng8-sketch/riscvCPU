@@ -1,143 +1,80 @@
-# RISC-V RV32I 五级流水线 CPU
+# RISC-V 双发射五级流水线 CPU (RV32I)
 
-基于 Verilog 实现的 **RISC-V RV32I** 指令集五级流水线 CPU，支持完整的 40 条 RV32I 基础指令集与数据冒险/控制冒险处理，并已通过 ModelSim 仿真与 Xilinx Spartan-6 FPGA 上板验证（LED 显示 PASS 标记 + 74HC595 数码管显示执行指令数）。
+基于 FPGA 的 RV32I 双发射（2-way in-order superscalar）五级流水线处理器，完整支持 RISC-V 基础整数指令集 **RV32I 全部 40 条指令**，配套模块级 / 核心级 Testbench 自动比对验证，并已在 Spartan-6 上板（LED + 74HC595 数码管）通过。
 
-- **架构**：IF → ID → EX → MEM → WB 五级流水线，哈佛结构（指令/数据存储器分离）
-- **冒险控制**：数据前递（Forwarding）、Load-Use 暂停（Stall）、分支冲刷（Flush）
-- **目标器件**：Xilinx Spartan-6 XC6SLX9（FTG256）
-- **工具链**：ISE Design Suite 14.7 + ModelSim SE
-- **时钟**：50 MHz
+## 特性
 
----
+- **流水线架构**：IF → ID(×2) → EX(×2) → MEM(×2) → WB(×2) 五级双发射流水线
+- **指令集**：RV32I 全 40 条（R 型 10、I 型算术 9、加载 5、存储 3、分支 6、JAL/JALR、LUI/AUIPC、FENCE/ECALL/EBREAK）
+- **指令配对**：激进配对策略，IF 级组合配对检查（`if_pair_check`）与本拍取指对严格一致，杜绝 PC 漂移
+- **冒险控制**：
+  - 4 源前递（EX/MEM ×2、MEM/WB ×2），EX/MEM 级 Load 不参与前递
+  - Load-Use 暂停、分支/跳转冲刷（flush）
+  - regfile 写优先（write-through）读口，4R2W 双银行寄存器堆
+- **存储**：哈佛结构；64-bit 指令 ROM（每拍取两指令）、True Dual-Port 数据 RAM（字节使能，支持 LB/LH/LW/LBU/LHU/SB/SH/SW）
+- **上板外设**：PASS 标记检测（x31 = 0x5A5 → LED 指示）、双 74HC595 驱动数码管动态扫描
 
 ## 目录结构
 
 ```
-riscvCPU/
-├── README.md                      ← 本说明
-├── PROJECT_INDEX.md               ← 项目文件索引（查找/维护用）
-├── riscv_cpu_architecture.md      ← 设计规范与里程碑（P1-P5）
-├── riscv_soc_top.prj              ← ISE 综合工程（源文件列表）
-├── riscv_soc_top.bit              ← 已生成的比特流（可直接上板）
-├── rtl/                           ← RTL 源码
-│   ├── riscv_soc_top.v            ← SoC 顶层（CPU + LED + 数码管）
-│   ├── riscv_core.v               ← CPU 核心（流水线与冒险控制）
-│   ├── if_stage.v / inst_rom.v    ← IF 取指
-│   ├── if_id_reg.v                ← IF/ID 流水线寄存器
-│   ├── id_stage.v / regfile.v / imm_gen.v ← ID 译码
-│   ├── id_ex_reg.v                ← ID/EX 流水线寄存器
-│   ├── ex_stage.v / alu.v         ← EX 执行
-│   ├── ex_mem_reg.v               ← EX/MEM 流水线寄存器
-│   ├── mem_stage.v / data_ram.v   ← MEM 访存
-│   ├── mem_wb_reg.v               ← MEM/WB 流水线寄存器
-│   ├── wb_stage.v                 ← WB 写回
-│   ├── hazard_unit.v              ← 冒险控制单元
-│   └── seg_595.v                  ← 74HC595 数码管动态扫描驱动
-├── sim/                           ← 仿真与测试
-│   ├── asm/                       ← 测试程序生成器 + 存储器镜像
-│   │   ├── gen_test.py            ← RV32I 解释器 + 测试程序生成器（40 条指令全覆盖）
-│   │   ├── inst.mem               ← 指令存储器镜像
-│   │   ├── data.mem               ← 数据存储器初值
-│   │   └── expect.mem             ← 寄存器最终期望值（自动比对用）
-│   ├── tb_riscv_core.v            ← CPU 核心 Testbench
-│   ├── tb_riscv_soc_top.v         ← SoC 顶层 Testbench
-│   ├── tb_seg_595.v               ← 数码管驱动自检 Testbench
-│   ├── run_sim.do                 ← 批处理仿真（导出 WLF）
-│   ├── run_vcd.do                 ← 仿真 + 导出 VCD
-│   ├── run_wave.do                ← GUI 波形查看
-│   └── wave_ascii.py              ← VCD 转 ASCII 周期波形图
-└── ucf/
-    └── riscvCPU.ucf               ← 引脚与时序约束
+rtl/           RTL 源码（20 个模块）
+  ├─ riscv_core.v        核心顶层（流水线集成）
+  ├─ riscv_soc_top.v     SoC 顶层（LED / 数码管上板）
+  ├─ if_stage / if_pair_check / if_id_reg
+  ├─ id_stage(×2) / issue_logic / id_ex_reg
+  ├─ ex_stage / ex_mem_reg
+  ├─ mem_stage / mem_wb_reg
+  ├─ wb_stage / hazard_unit / regfile / alu / imm_gen
+  └─ inst_rom / data_ram / seg_595
+sim/           仿真环境
+  ├─ tb/                 17 个模块级 Testbench
+  ├─ tb_riscv_core.v     核心级 Testbench（自动比对 32 个寄存器）
+  ├─ run_all_tbs.py      模块级批量回归脚本（ModelSim）
+  ├─ run_sim.do / run_trace.do / run_vcd.do
+  └─ asm/gen_test.py     测试程序生成器（汇编 + 解释器生成期望值）
+riscv_cpu_architecture.md   架构设计文档
+ucf/ / riscvCPU.gise / riscvCPU.xise   ISE 工程
 ```
 
----
+## 仿真验证
 
-## 快速开始
+**运行环境**：ModelSim SE-64（2020.4），`vsim` 在 PATH 中。
 
-### 1. 仿真验证 CPU 核心
+1. **模块级回归**（17 个 TB，覆盖全部 RTL 模块）：
 
-```bash
-# 在项目根目录启动 ModelSim（必须，保证能找到 sim/asm/*.mem 与 modelsim.ini）
-vsim -c -do sim/run_sim.do      # 批处理仿真，输出 sim/wave_core.wlf
-vsim -c -do sim/run_vcd.do      # 导出 VCD（内部信号需 -voptargs="+acc"）
-vsim -gui -do sim/run_wave.do   # 打开波形窗口查看
-```
+   ```bash
+   python sim/run_all_tbs.py
+   ```
 
-Testbench 会自动读取 `sim/asm/expect.mem` 并比对全部 32 个寄存器最终值，仿真结束打印 **PASS/FAIL**。
+   期望输出：`ALL MODULE TBS PASSED`（0 FAIL / 0 ERRORS）。
 
-### 2. 查看 ASCII 周期波形
+2. **核心级验证**（加载 `sim/asm/inst.mem` 测试程序，600 周期后比对寄存器堆）：
 
-```bash
-python sim/wave_ascii.py 0 160   # 每列 = 1 个时钟周期
-```
+   ```bash
+   vsim -c -do sim/run_sim.do
+   ```
 
-### 3. 重新生成测试程序与存储器镜像
+   期望输出：`==== ALL TESTS PASSED ====`。测试程序覆盖 RV32I 全部 40 条指令以及 RAW 前递、Load-Use 暂停、双发射配对、分支冲刷等冒险场景。
 
-```bash
-python sim/asm/gen_test.py       # 生成 inst.mem / data.mem / expect.mem
-```
+3. **逐周期调试**：`vsim -c -do sim/run_trace.do` 导出 `sim/cycle_trace.txt`。
 
-### 4. 综合与上板（ISE 14.7）
+测试向量由 `sim/asm/gen_test.py` 生成：汇编测试程序 → `inst.mem` / `data.mem`，并用内置 RV32I 解释器生成寄存器期望值 `expect.mem` 供 Testbench 自动比对。
 
-```bash
-xst -ifn riscv_soc_top.prj            # 1. 综合
-ngdbuild -uc ucf/riscvCPU.ucf riscv_soc_top.ngc   # 2. 布局约束
-map -w riscv_soc_top.ngd              # 3. 映射
-par -w riscv_soc_top_map.ncd riscv_soc_top.ncd    # 4. 布局布线
-bitgen riscv_soc_top.ncd              # 5. 生成比特流
-```
+## 上板验证
 
-通过 iMPACT 下载 `riscv_soc_top.bit` 后，按复位键重跑程序，板级现象应为：
+- 目标：Spartan-6（ISE 工程 `riscvCPU.xise` / `.gise`）
+- 约束：`ucf/riscvCPU.ucf`
+- 现象：程序执行结束写 x31 = 0x5A5，PASS 标记映射到 LED；数码管显示指令计数等调试信息
 
-| 外设 | 预期现象 |
-|------|---------|
-| LED[3:0] | 显示 `0101`（测试程序写 x31=0x5A5 PASS 标记的低 4 位） |
-| 74HC595 数码管 | 右侧两位显示 `74`（执行完成的指令数） |
+## 版本历史
 
----
+### v1.1.0（当前）
+- **修复 IF 级配对反馈时序缺陷**：PC 增量改用当前取指对的组合配对检查（新增 `if_pair_check`），消除取指错位、PC 漂移与 X 传播
+- regfile 写优先（write-through）读口，修复同步写 + 异步读的 RAW 断链
+- ALU SRA 改为符号右移；`mem_stage` 双 Store 冲突与 Store-Load 字节掩码合并处理
+- `id_stage` 译码清零规则（避免 RAW/WAW 误判）；`hazard_unit` 依赖信号显式参数化
+- 新增 17 个模块级 Testbench 与批量回归脚本 `run_all_tbs.py`
+- 指令存储器零填充，仿真全程无 X；核心级 RV32I 40 条指令验证全部通过
 
-## 设计要点
-
-### 五级流水线
-
-```
-       ┌─────┐   ┌─────┐   ┌─────┐   ┌─────┐   ┌─────┐
-  PC → │ IF  │ → │ ID  │ → │ EX  │ → │ MEM │ → │ WB  │ → RegFile
-       └─────┘   └─────┘   └─────┘   └─────┘   └─────┘
-        inst_rom   regfile    alu      数据RAM   写回选择
-```
-
-- **IF**：指令存储器组合读出，PC 顺序 +4，跳转目标由 EX 级回传
-- **ID**：指令译码、立即数扩展（I/S/B/U/J 型）、寄存器堆读出
-- **EX**：数据前递、ALU 运算、分支判定、跳转地址计算
-- **MEM**：按字节使能读写数据 RAM（支持 lb/lbu/lh/lhu/lw 与 sb/sh/sw）
-- **WB**：ALU 结果 / 访存数据选择写回
-
-### 冒险处理
-
-- **数据冒险**：EX/MEM、MEM/WB 两级前递；Load-Use 冲突自动暂停一拍
-- **控制冒险**：分支在 EX 级判定，命中时冲刷 IF/ID 与 ID/EX 两级流水线
-
-### 板级外设（riscv_soc_top）
-
-- **LED**：锁存 x31 写回值，低 4 位驱动 4 个 LED（PASS 标记 = 0101）
-- **数码管**：`debug_wb_we` 计数（= 实际执行完成的指令数）→ BCD 拆分 → 74HC595 动态扫描显示
-- **74HC595 驱动**（对齐正点原子 X9 参考示例）：
-  - 段码 **共阳**（低电平点亮），位选 **高有效**，个位 = bit5（6 位管右端）
-  - 16 位数据帧 `{位选, 段码}`，MSB first，STCP 上升沿一次锁存（避免扫描鬼影）
-
----
-
-## 验证结果
-
-- **功能仿真**：40 条 RV32I 指令全覆盖，32 个寄存器最终值与解释器期望值一致 → **PASS**
-- **数码管驱动**：4 种参数组合（共阳/共阴/顺序/极性）全部通过帧数据比对
-- **时序收敛**（ISE trce）：SETUP slack +3.028 ns，HOLD slack +0.403 ns，Timing Score = 0
-- **上板验证**：LED = 0101，数码管显示执行指令数
-
----
-
-## 说明与致谢
-
-- 数码管引脚与驱动时序参考【正点原子】超越者 PRO 开发板资料盘 `16_seg_led` 示例
-- 本项目仅供学习研究使用
+### v1.0.0（初始）
+- RISC-V RV32I 双发射五级流水线 CPU 完整项目源码、仿真与上板验证文件

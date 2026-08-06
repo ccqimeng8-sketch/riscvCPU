@@ -106,6 +106,7 @@ module id_stage (
             OP_OPIMM: begin
                 reg_write = 1'b1;
                 alu_src   = 1'b1;
+                rs2       = 5'b0;                       // I 型不使用 rs2，清零避免误判冒险
                 case (inst[14:12])
                     3'b000: alu_ctrl = 4'b0000;                        // ADDI
                     3'b001: alu_ctrl = 4'b0010;                        // SLLI
@@ -122,6 +123,7 @@ module id_stage (
             OP_LOAD: begin
                 reg_write = 1'b1;
                 alu_src   = 1'b1;
+                rs2       = 5'b0;                       // Load 不使用 rs2，清零避免误判冒险
                 alu_ctrl  = 4'b0000;                // 地址 = rs1 + imm
                 mem_read  = 1'b1;
                 mem_to_reg = 2'b01;
@@ -140,6 +142,7 @@ module id_stage (
                 alu_src   = 1'b1;
                 alu_ctrl  = 4'b0000;                // 地址 = rs1 + imm
                 mem_write = 1'b1;
+                rd        = 5'b0;                    // Store 不写寄存器，清零避免误判冒险
                 case (inst[14:12])
                     3'b000: mem_size = 2'b00;       // SB
                     3'b001: mem_size = 2'b01;       // SH
@@ -154,6 +157,7 @@ module id_stage (
                 alu_src1_pc = 1'b1;                 // 目标 = pc + imm
                 alu_ctrl    = 4'b0000;
                 branch      = 1'b1;
+                rd          = 5'b0;                 // Branch 不写寄存器，清零避免误判冒险
             end
 
             // ---------------- UJ 型（JAL） ----------------

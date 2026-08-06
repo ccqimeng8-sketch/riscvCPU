@@ -1,107 +1,182 @@
 // ============================================================================
 // Module : id_ex_reg
-// Project: RISC-V 五级流水线 CPU (RV32I)
-// Description: ID/EX 流水线寄存器。
-//              flush：清零（Load-Use 暂停插入气泡 或 分支冲刷）
+// Project: RISC-V 双发射五级流水线 CPU (RV32I)
+// Description: ID/EX 流水线寄存器（双份字段）。
+//              - _0 槽：inst0 的数据与控制信号
+//              - _1 槽：inst1 的数据与控制信号（pair_valid=0 时清为气泡）
+//              - pair_valid：标记本组是否为双发射
+//              - flush：清零（Load-Use 暂停插入气泡 / 分支冲刷）
 // ============================================================================
 
 module id_ex_reg (
     input         clk,
     input         rst_n,
     input         flush,
-    // 数据
-    input  [31:0] pc_in,
-    input  [31:0] rs1_in,
-    input  [31:0] rs2_in,
-    input  [31:0] imm_in,
-    input  [4:0]  rs1_addr_in,
-    input  [4:0]  rs2_addr_in,
-    input  [4:0]  rd_in,
-    input  [2:0]  funct3_in,
-    // 控制
-    input         reg_write_in,
-    input         alu_src_in,
-    input         alu_src1_pc_in,
-    input         jalr_in,
-    input  [3:0]  alu_ctrl_in,
-    input         mem_read_in,
-    input         mem_write_in,
-    input  [1:0]  mem_to_reg_in,
-    input  [1:0]  mem_size_in,
-    input         mem_sign_in,
-    input         branch_in,
-    input         jump_in,
-    input         jump_link_in,
-    // 输出
-    output reg [31:0] pc,
-    output reg [31:0] rs1,
-    output reg [31:0] rs2,
-    output reg [31:0] imm,
-    output reg [4:0]  rs1_addr,
-    output reg [4:0]  rs2_addr,
-    output reg [4:0]  rd,
-    output reg [2:0]  funct3,
-    output reg reg_write,
-    output reg alu_src,
-    output reg alu_src1_pc,
-    output reg jalr,
-    output reg [3:0] alu_ctrl,
-    output reg mem_read,
-    output reg mem_write,
-    output reg [1:0] mem_to_reg,
-    output reg [1:0] mem_size,
-    output reg mem_sign,
-    output reg branch,
-    output reg jump,
-    output reg jump_link
+    // ---- 公用 ----
+    input         pair_valid_in,
+    // ---- inst0 数据 ----
+    input  [31:0] pc_in_0, rs1_in_0, rs2_in_0, imm_in_0,
+    input  [4:0]  rs1_addr_in_0, rs2_addr_in_0, rd_in_0,
+    input  [2:0]  funct3_in_0,
+    // ---- inst0 控制 ----
+    input         reg_write_in_0, alu_src_in_0, alu_src1_pc_in_0, jalr_in_0,
+    input  [3:0]  alu_ctrl_in_0,
+    input         mem_read_in_0, mem_write_in_0,
+    input  [1:0]  mem_to_reg_in_0, mem_size_in_0,
+    input         mem_sign_in_0, branch_in_0, jump_in_0, jump_link_in_0,
+    // ---- inst1 数据 ----
+    input  [31:0] pc_in_1, rs1_in_1, rs2_in_1, imm_in_1,
+    input  [4:0]  rs1_addr_in_1, rs2_addr_in_1, rd_in_1,
+    input  [2:0]  funct3_in_1,
+    // ---- inst1 控制 ----
+    input         reg_write_in_1, alu_src_in_1, alu_src1_pc_in_1, jalr_in_1,
+    input  [3:0]  alu_ctrl_in_1,
+    input         mem_read_in_1, mem_write_in_1,
+    input  [1:0]  mem_to_reg_in_1, mem_size_in_1,
+    input         mem_sign_in_1, branch_in_1, jump_in_1, jump_link_in_1,
+    // ---- 输出 ----
+    output reg        pair_valid,
+    // inst0 输出
+    output reg [31:0] pc_0, rs1_0, rs2_0, imm_0,
+    output reg [4:0]  rs1_addr_0, rs2_addr_0, rd_0,
+    output reg [2:0]  funct3_0,
+    output reg        reg_write_0, alu_src_0, alu_src1_pc_0, jalr_0,
+    output reg [3:0]  alu_ctrl_0,
+    output reg        mem_read_0, mem_write_0,
+    output reg [1:0]  mem_to_reg_0, mem_size_0,
+    output reg        mem_sign_0, branch_0, jump_0, jump_link_0,
+    // inst1 输出
+    output reg [31:0] pc_1, rs1_1, rs2_1, imm_1,
+    output reg [4:0]  rs1_addr_1, rs2_addr_1, rd_1,
+    output reg [2:0]  funct3_1,
+    output reg        reg_write_1, alu_src_1, alu_src1_pc_1, jalr_1,
+    output reg [3:0]  alu_ctrl_1,
+    output reg        mem_read_1, mem_write_1,
+    output reg [1:0]  mem_to_reg_1, mem_size_1,
+    output reg        mem_sign_1, branch_1, jump_1, jump_link_1
 );
+
+    // 内部信号：pair_valid=0 时 inst1 清为 NOP
+    wire valid_1 = pair_valid_in;
 
     always @(posedge clk) begin
         if (!rst_n || flush) begin
-            // 清空：气泡
-            pc        <= 32'b0;
-            rs1       <= 32'b0;
-            rs2       <= 32'b0;
-            imm       <= 32'b0;
-            rs1_addr  <= 5'b0;
-            rs2_addr  <= 5'b0;
-            rd        <= 5'b0;
-            funct3    <= 3'b0;
-            reg_write <= 1'b0;
-            alu_src   <= 1'b0;
-            alu_src1_pc <= 1'b0;
-            jalr      <= 1'b0;
-            alu_ctrl  <= 4'b0;
-            mem_read  <= 1'b0;
-            mem_write <= 1'b0;
-            mem_to_reg <= 2'b0;
-            mem_size  <= 2'b0;
-            mem_sign  <= 1'b0;
-            branch    <= 1'b0;
-            jump      <= 1'b0;
-            jump_link <= 1'b0;
+            // 全部清空为气泡
+            pair_valid     <= 1'b0;
+            // inst0
+            pc_0           <= 32'b0;
+            rs1_0          <= 32'b0;
+            rs2_0          <= 32'b0;
+            imm_0          <= 32'b0;
+            rs1_addr_0     <= 5'b0;
+            rs2_addr_0     <= 5'b0;
+            rd_0           <= 5'b0;
+            funct3_0       <= 3'b0;
+            reg_write_0    <= 1'b0;
+            alu_src_0      <= 1'b0;
+            alu_src1_pc_0  <= 1'b0;
+            jalr_0         <= 1'b0;
+            alu_ctrl_0     <= 4'b0;
+            mem_read_0     <= 1'b0;
+            mem_write_0    <= 1'b0;
+            mem_to_reg_0   <= 2'b0;
+            mem_size_0     <= 2'b0;
+            mem_sign_0     <= 1'b0;
+            branch_0       <= 1'b0;
+            jump_0         <= 1'b0;
+            jump_link_0    <= 1'b0;
+            // inst1
+            pc_1           <= 32'b0;
+            rs1_1          <= 32'b0;
+            rs2_1          <= 32'b0;
+            imm_1          <= 32'b0;
+            rs1_addr_1     <= 5'b0;
+            rs2_addr_1     <= 5'b0;
+            rd_1           <= 5'b0;
+            funct3_1       <= 3'b0;
+            reg_write_1    <= 1'b0;
+            alu_src_1      <= 1'b0;
+            alu_src1_pc_1  <= 1'b0;
+            jalr_1         <= 1'b0;
+            alu_ctrl_1     <= 4'b0;
+            mem_read_1     <= 1'b0;
+            mem_write_1    <= 1'b0;
+            mem_to_reg_1   <= 2'b0;
+            mem_size_1     <= 2'b0;
+            mem_sign_1     <= 1'b0;
+            branch_1       <= 1'b0;
+            jump_1         <= 1'b0;
+            jump_link_1    <= 1'b0;
         end else begin
-            pc        <= pc_in;
-            rs1       <= rs1_in;
-            rs2       <= rs2_in;
-            imm       <= imm_in;
-            rs1_addr  <= rs1_addr_in;
-            rs2_addr  <= rs2_addr_in;
-            rd        <= rd_in;
-            funct3    <= funct3_in;
-            reg_write <= reg_write_in;
-            alu_src   <= alu_src_in;
-            alu_src1_pc <= alu_src1_pc_in;
-            jalr      <= jalr_in;
-            alu_ctrl  <= alu_ctrl_in;
-            mem_read  <= mem_read_in;
-            mem_write <= mem_write_in;
-            mem_to_reg <= mem_to_reg_in;
-            mem_size  <= mem_size_in;
-            mem_sign  <= mem_sign_in;
-            branch    <= branch_in;
-            jump      <= jump_in;
-            jump_link <= jump_link_in;
+            pair_valid <= pair_valid_in;
+            // ---- inst0 始终锁存 ----
+            pc_0           <= pc_in_0;
+            rs1_0          <= rs1_in_0;
+            rs2_0          <= rs2_in_0;
+            imm_0          <= imm_in_0;
+            rs1_addr_0     <= rs1_addr_in_0;
+            rs2_addr_0     <= rs2_addr_in_0;
+            rd_0           <= rd_in_0;
+            funct3_0       <= funct3_in_0;
+            reg_write_0    <= reg_write_in_0;
+            alu_src_0      <= alu_src_in_0;
+            alu_src1_pc_0  <= alu_src1_pc_in_0;
+            jalr_0         <= jalr_in_0;
+            alu_ctrl_0     <= alu_ctrl_in_0;
+            mem_read_0     <= mem_read_in_0;
+            mem_write_0    <= mem_write_in_0;
+            mem_to_reg_0   <= mem_to_reg_in_0;
+            mem_size_0     <= mem_size_in_0;
+            mem_sign_0     <= mem_sign_in_0;
+            branch_0       <= branch_in_0;
+            jump_0         <= jump_in_0;
+            jump_link_0    <= jump_link_in_0;
+            // ---- inst1：仅 pair_valid 时锁存，否则 NOP ----
+            if (valid_1) begin
+                pc_1           <= pc_in_1;
+                rs1_1          <= rs1_in_1;
+                rs2_1          <= rs2_in_1;
+                imm_1          <= imm_in_1;
+                rs1_addr_1     <= rs1_addr_in_1;
+                rs2_addr_1     <= rs2_addr_in_1;
+                rd_1           <= rd_in_1;
+                funct3_1       <= funct3_in_1;
+                reg_write_1    <= reg_write_in_1;
+                alu_src_1      <= alu_src_in_1;
+                alu_src1_pc_1  <= alu_src1_pc_in_1;
+                jalr_1         <= jalr_in_1;
+                alu_ctrl_1     <= alu_ctrl_in_1;
+                mem_read_1     <= mem_read_in_1;
+                mem_write_1    <= mem_write_in_1;
+                mem_to_reg_1   <= mem_to_reg_in_1;
+                mem_size_1     <= mem_size_in_1;
+                mem_sign_1     <= mem_sign_in_1;
+                branch_1       <= branch_in_1;
+                jump_1         <= jump_in_1;
+                jump_link_1    <= jump_link_in_1;
+            end else begin
+                pc_1           <= 32'b0;
+                rs1_1          <= 32'b0;
+                rs2_1          <= 32'b0;
+                imm_1          <= 32'b0;
+                rs1_addr_1     <= 5'b0;
+                rs2_addr_1     <= 5'b0;
+                rd_1           <= 5'b0;
+                funct3_1       <= 3'b0;
+                reg_write_1    <= 1'b0;
+                alu_src_1      <= 1'b0;
+                alu_src1_pc_1  <= 1'b0;
+                jalr_1         <= 1'b0;
+                alu_ctrl_1     <= 4'b0;
+                mem_read_1     <= 1'b0;
+                mem_write_1    <= 1'b0;
+                mem_to_reg_1   <= 2'b0;
+                mem_size_1     <= 2'b0;
+                mem_sign_1     <= 1'b0;
+                branch_1       <= 1'b0;
+                jump_1         <= 1'b0;
+                jump_link_1    <= 1'b0;
+            end
         end
     end
 

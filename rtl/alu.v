@@ -30,7 +30,7 @@ module alu #(
             4'b0100: alu_result = (alu_src1 < alu_src2) ? 32'h1 : 32'h0;                     // SLTU
             4'b0101: alu_result = alu_src1 ^  alu_src2;               // XOR
             4'b0110: alu_result = alu_src1 >>  alu_src2[4:0];         // SRL
-            4'b0111: alu_result = alu_src1 >>> alu_src2[4:0];         // SRA
+            4'b0111: alu_result = $signed(alu_src1) >>> alu_src2[4:0]; // SRA（必须显式有符号，否则 >>> 退化为逻辑移位）
             4'b1000: alu_result = alu_src1 |  alu_src2;               // OR
             4'b1001: alu_result = alu_src1 &  alu_src2;               // AND
             default: alu_result = alu_src1 +  alu_src2;

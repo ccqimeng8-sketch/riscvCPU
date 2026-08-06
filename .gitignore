@@ -60,6 +60,15 @@ par_usage_statistics.html
 default.xreport
 planAhead.ngc2edif.log
 
+# ================= 仿真运行产物 =================
+sim/*.txt
+sim/tb_result/
+sim/run_tb_*.do
+sim/wave_core.txt
+sim/trace_*.ps1
+sim/parse_wavelist.ps1
+work_tmp/
+
 # ================= Python =================
 __pycache__/
 *.pyc

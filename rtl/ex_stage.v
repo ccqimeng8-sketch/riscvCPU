@@ -1,111 +1,167 @@
 // ============================================================================
 // Module : ex_stage
-// Project: RISC-V 五级流水线 CPU (RV32I)
-// Description: EX 级（执行）：前递选择 + ALU 运算 + 分支/跳转判定与目标计算。
-//              - 前递选择：src1/src2 三选一（寄存器堆 / EX/MEM / MEM/WB）
-//              - ALU 源：src1 可选取 pc（AUIPC/JAL），src2 可选取 imm
-//              - 跳转目标：JALR = (rs1+imm)&~1；JAL/分支 = pc+imm
-//              - 分支判定：按 funct3 比较前递后的 src1/src2
+// Project: RISC-V 双发射五级流水线 CPU (RV32I)
+// Description: EX 级（执行）：双 ALU + 4 源前递 + 分支判定。
+//              - Pipe0：ALU0 + 分支/跳转判定与目标计算（仅 pipe0 处理控制转移）
+//              - Pipe1：ALU1（纯运算，无分支）
+//              - 前递：每操作数 5 选 1（regfile + 4 个前递源）
+//                3'b000: regfile
+//                3'b001: MEM/WB_0    3'b010: MEM/WB_1
+//                3'b011: EX/MEM_0    3'b100: EX/MEM_1
 // ============================================================================
 
 module ex_stage (
-    // ID/EX 输入
-    input  [31:0] pc,
-    input  [31:0] rs1,
-    input  [31:0] rs2,
-    input  [31:0] imm,
-    input  [4:0]  rd,
-    input  [2:0]  funct3,
-    input         reg_write,
-    input         alu_src,
-    input         alu_src1_pc,
-    input         jalr,
-    input  [3:0]  alu_ctrl,
-    input         mem_read,
-    input         mem_write,
-    input  [1:0]  mem_to_reg,
-    input  [1:0]  mem_size,
-    input         mem_sign,
-    input         branch,
-    input         jump,
-    input         jump_link,
-    // 前递输入
-    input  [1:0]  forward_a,
-    input  [1:0]  forward_b,
-    input  [31:0] ex_mem_alu_result,      // EX/MEM 转发数据
-    input  [31:0] mem_wb_wdata,           // MEM/WB 转发数据
-    // 输出
-    output [31:0] alu_result,             // ALU 结果（兼作访存地址）
-    output [31:0] src1_fwd,               // 前递后的源 1（分支/JALR 判定用）
-    output [31:0] src2_fwd,               // 前递后的源 2
-    output [31:0] pc_target,              // 跳转目标
-    output        branch_taken,           // 分支/跳转是否成立
-    output [31:0] rs2_out,                // 转发后的 rs2（存储数据）
-    output [4:0]  rd_out,
-    output        reg_write_out,
-    output        mem_read_out,
-    output        mem_write_out,
-    output [1:0]  mem_to_reg_out,
-    output [1:0]  mem_size_out,
-    output        mem_sign_out,
-    output        jump_link_out,
-    output [31:0] pc_out
+    // ---- Pipe 0 输入 ----
+    input  [31:0] pc_0, rs1_0, rs2_0, imm_0,
+    input  [4:0]  rd_0,
+    input  [2:0]  funct3_0,
+    input         reg_write_0, alu_src_0, alu_src1_pc_0, jalr_0,
+    input  [3:0]  alu_ctrl_0,
+    input         mem_read_0, mem_write_0,
+    input  [1:0]  mem_to_reg_0, mem_size_0,
+    input         mem_sign_0, branch_0, jump_0, jump_link_0,
+    // ---- Pipe 1 输入 ----
+    input  [31:0] pc_1, rs1_1, rs2_1, imm_1,
+    input  [4:0]  rd_1,
+    input  [2:0]  funct3_1,
+    input         reg_write_1, alu_src_1, alu_src1_pc_1, jalr_1,
+    input  [3:0]  alu_ctrl_1,
+    input         mem_read_1, mem_write_1,
+    input  [1:0]  mem_to_reg_1, mem_size_1,
+    input         mem_sign_1, branch_1, jump_1, jump_link_1,
+    input         pair_valid,
+    // ---- 前递控制（3-bit） ----
+    input  [2:0]  forward_a0, forward_b0,
+    input  [2:0]  forward_a1, forward_b1,
+    // ---- 前递数据（4 源） ----
+    input  [31:0] ex_mem_alu_result_0, ex_mem_alu_result_1,
+    input  [31:0] mem_wb_wdata_0, mem_wb_wdata_1,
+    // ---- 输出 ----
+    // Pipe 0
+    output [31:0] alu_result_0, src1_fwd_0, src2_fwd_0,
+    output [31:0] pc_target,
+    output        branch_taken,
+    output [31:0] rs2_out_0,
+    output [4:0]  rd_out_0,
+    output        reg_write_out_0, mem_read_out_0, mem_write_out_0,
+    output [1:0]  mem_to_reg_out_0, mem_size_out_0,
+    output        mem_sign_out_0, jump_link_out_0,
+    output [31:0] pc_out_0,
+    // Pipe 1
+    output [31:0] alu_result_1, src1_fwd_1, src2_fwd_1,
+    output [31:0] rs2_out_1,
+    output [4:0]  rd_out_1,
+    output        reg_write_out_1, mem_read_out_1, mem_write_out_1,
+    output [1:0]  mem_to_reg_out_1, mem_size_out_1,
+    output        mem_sign_out_1, jump_link_out_1,
+    output [31:0] pc_out_1,
+    output        pair_valid_out
 );
 
-    wire [31:0] alu_src1, alu_src2;
+    // ======================================================================
+    // 前递多路选择函数（5 选 1）
+    // ======================================================================
+    function [31:0] fwd_mux;
+        input [2:0]  sel;
+        input [31:0] rf_data;
+        begin
+            case (sel)
+                3'b001:  fwd_mux = mem_wb_wdata_0;         // MEM/WB_0
+                3'b010:  fwd_mux = mem_wb_wdata_1;         // MEM/WB_1
+                3'b011:  fwd_mux = ex_mem_alu_result_0;    // EX/MEM_0
+                3'b100:  fwd_mux = ex_mem_alu_result_1;    // EX/MEM_1
+                default: fwd_mux = rf_data;                // regfile
+            endcase
+        end
+    endfunction
 
-    // ---------------- 前递选择 ----------------
-    // 2'b10: EX/MEM 结果旁路；2'b01: MEM/WB 结果旁路；默认: 寄存器堆数据
-    assign src1_fwd = (forward_a == 2'b10) ? ex_mem_alu_result :
-                      (forward_a == 2'b01) ? mem_wb_wdata    : rs1;
-    assign src2_fwd = (forward_b == 2'b10) ? ex_mem_alu_result :
-                      (forward_b == 2'b01) ? mem_wb_wdata    : rs2;
+    wire [31:0] alu_src1_0, alu_src2_0;
+    wire [31:0] alu_src1_1, alu_src2_1;
 
-    // ---------------- ALU 源选择 ----------------
-    assign alu_src1 = alu_src1_pc ? pc : src1_fwd;
-    assign alu_src2 = alu_src      ? imm : src2_fwd;
+    // ======================================================================
+    // Pipe 0：前递 + ALU 源选择
+    // ======================================================================
+    assign src1_fwd_0 = fwd_mux(forward_a0, rs1_0);
+    assign src2_fwd_0 = fwd_mux(forward_b0, rs2_0);
 
-    alu u_alu (
-        .alu_src1  (alu_src1),
-        .alu_src2  (alu_src2),
-        .alu_ctrl  (alu_ctrl),
-        .alu_result(alu_result)
+    assign alu_src1_0 = alu_src1_pc_0 ? pc_0 : src1_fwd_0;
+    assign alu_src2_0 = alu_src_0      ? imm_0 : src2_fwd_0;
+
+    alu u_alu0 (
+        .alu_src1  (alu_src1_0),
+        .alu_src2  (alu_src2_0),
+        .alu_ctrl  (alu_ctrl_0),
+        .alu_result(alu_result_0)
     );
 
-    // ---------------- 跳转目标 ----------------
-    // JALR: (rs1 + imm) & ~1；JAL/AUIPC/分支: pc + imm
-    assign pc_target = jalr ? ((src1_fwd + imm) & 32'hFFFFFFFE) : (pc + imm);
+    // ======================================================================
+    // Pipe 1：前递 + ALU 源选择
+    // ======================================================================
+    assign src1_fwd_1 = fwd_mux(forward_a1, rs1_1);
+    assign src2_fwd_1 = fwd_mux(forward_b1, rs2_1);
 
-    // ---------------- 分支判定 ----------------
+    assign alu_src1_1 = alu_src1_pc_1 ? pc_1 : src1_fwd_1;
+    assign alu_src2_1 = alu_src_1      ? imm_1 : src2_fwd_1;
+
+    alu u_alu1 (
+        .alu_src1  (alu_src1_1),
+        .alu_src2  (alu_src2_1),
+        .alu_ctrl  (alu_ctrl_1),
+        .alu_result(alu_result_1)
+    );
+
+    // ======================================================================
+    // Pipe 0：跳转目标与分支判定（仅 pipe0）
+    // ======================================================================
+    assign pc_target = jalr_0 ? ((src1_fwd_0 + imm_0) & 32'hFFFFFFFE) : (pc_0 + imm_0);
+
     reg branch_taken_reg;
     always @(*) begin
         branch_taken_reg = 1'b0;
-        if (branch) begin
-            case (funct3)
-                3'b000: branch_taken_reg = (src1_fwd == src2_fwd);            // BEQ
-                3'b001: branch_taken_reg = (src1_fwd != src2_fwd);            // BNE
-                3'b100: branch_taken_reg = ($signed(src1_fwd) <  $signed(src2_fwd));  // BLT
-                3'b101: branch_taken_reg = ($signed(src1_fwd) >= $signed(src2_fwd));  // BGE
-                3'b110: branch_taken_reg = (src1_fwd <  src2_fwd);            // BLTU
-                3'b111: branch_taken_reg = (src1_fwd >= src2_fwd);            // BGEU
+        if (branch_0) begin
+            case (funct3_0)
+                3'b000: branch_taken_reg = (src1_fwd_0 == src2_fwd_0);
+                3'b001: branch_taken_reg = (src1_fwd_0 != src2_fwd_0);
+                3'b100: branch_taken_reg = ($signed(src1_fwd_0) <  $signed(src2_fwd_0));
+                3'b101: branch_taken_reg = ($signed(src1_fwd_0) >= $signed(src2_fwd_0));
+                3'b110: branch_taken_reg = (src1_fwd_0 <  src2_fwd_0);
+                3'b111: branch_taken_reg = (src1_fwd_0 >= src2_fwd_0);
                 default: branch_taken_reg = 1'b0;
             endcase
         end
-        if (jump)
-            branch_taken_reg = 1'b1;                                          // JAL/JALR 必跳
+        if (jump_0)
+            branch_taken_reg = 1'b1;
     end
     assign branch_taken = branch_taken_reg;
 
-    // ---------------- 透传 ----------------
-    assign rs2_out         = src2_fwd;        // 存储数据使用前递后的 rs2
-    assign rd_out          = rd;
-    assign reg_write_out   = reg_write;
-    assign mem_read_out    = mem_read;
-    assign mem_write_out   = mem_write;
-    assign mem_to_reg_out  = mem_to_reg;
-    assign mem_size_out    = mem_size;
-    assign mem_sign_out    = mem_sign;
-    assign jump_link_out   = jump_link;
-    assign pc_out          = pc;
+    // ======================================================================
+    // 透传 Pipe 0
+    // ======================================================================
+    assign rs2_out_0        = src2_fwd_0;
+    assign rd_out_0         = rd_0;
+    assign reg_write_out_0  = reg_write_0;
+    assign mem_read_out_0   = mem_read_0;
+    assign mem_write_out_0  = mem_write_0;
+    assign mem_to_reg_out_0 = mem_to_reg_0;
+    assign mem_size_out_0   = mem_size_0;
+    assign mem_sign_out_0   = mem_sign_0;
+    assign jump_link_out_0  = jump_link_0;
+    assign pc_out_0         = pc_0;
+
+    // ======================================================================
+    // 透传 Pipe 1（仅 pair_valid 时有效，否则全 0）
+    // ======================================================================
+    assign rs2_out_1        = pair_valid ? src2_fwd_1        : 32'b0;
+    assign rd_out_1         = pair_valid ? rd_1              : 5'b0;
+    assign reg_write_out_1  = pair_valid ? reg_write_1       : 1'b0;
+    assign mem_read_out_1   = pair_valid ? mem_read_1        : 1'b0;
+    assign mem_write_out_1  = pair_valid ? mem_write_1       : 1'b0;
+    assign mem_to_reg_out_1 = pair_valid ? mem_to_reg_1      : 2'b0;
+    assign mem_size_out_1   = pair_valid ? mem_size_1        : 2'b0;
+    assign mem_sign_out_1   = pair_valid ? mem_sign_1        : 1'b0;
+    assign jump_link_out_1  = pair_valid ? jump_link_1       : 1'b0;
+    assign pc_out_1         = pair_valid ? pc_1              : 32'b0;
+
+    assign pair_valid_out = pair_valid;
 
 endmodule

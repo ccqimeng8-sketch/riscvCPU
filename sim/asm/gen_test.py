@@ -434,10 +434,13 @@ if step >= MAX_STEPS:
 # ============================ 输出文件 =======================================
 base = os.path.dirname(os.path.abspath(__file__))
 
-# ---- inst.mem：指令机器码 ----
+# ---- inst.mem：指令机器码（零填充到 256 词，避免 ROM 尾部未初始化 X）----
 with open(os.path.join(base, 'inst.mem'), 'w') as f:
     for a, m, args in code:
         f.write('%08X\n' % insts[a])
+    pad = ((len(code) + 0xFF) & ~0xFF) - len(code)   # 补齐到 0x100 词
+    for _ in range(pad):
+        f.write('00000000\n')
 
 # ---- data.mem：数据初值（$readmemh 支持 @addr 定位）----
 with open(os.path.join(base, 'data.mem'), 'w') as f:
